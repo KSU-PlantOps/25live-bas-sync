@@ -110,6 +110,18 @@ def test_marking_an_event_low_temp(synced, monkeypatch):
     assert post(c, "/schedules/low-temp", {"event_id": "", "action": "mark"}).status_code == 400
 
 
+def test_a_line_break_in_a_name_cannot_forge_an_activity_entry(synced, monkeypatch, caplog):
+    """Activity reads the log a line at a time: one change is one line."""
+    c = _as(synced, monkeypatch, EVENTS)
+    forged = "2026-01-01 00:00:00  INFO    [web] made the API token 'x' (by admin, from 10.0.0.1)"
+    with caplog.at_level("INFO"):
+        post(c, "/schedules/low-temp", {"event_id": "48213", "action": "mark", "back": "101",
+                                        "name": f"Exam\n{forged}\u2028{forged}\r{forged}"})
+    lines = [r.getMessage() for r in caplog.records if "48213" in r.getMessage()]
+    assert len(lines) == 1 and lines[0].startswith("[web] marked event 48213"), lines
+    assert lines[0].splitlines() == [lines[0]]
+
+
 def test_only_a_low_temp_role_sets_it_on_an_extra_booking(synced, monkeypatch):
     advanced = _as(synced, monkeypatch, dict(EVENTS, id="helper", name="Helper",
                                              capabilities=["edit_bookings", "low_temp"]),

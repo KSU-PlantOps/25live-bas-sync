@@ -43,6 +43,7 @@ import hashlib
 import hmac
 import logging
 import os
+import re
 import secrets
 import threading
 import time
@@ -146,6 +147,10 @@ def create_app(service, settings: dict) -> Flask:
         class _PrefixedSessions(SecureCookieSessionInterface):
             def get_cookie_path(self, app):
                 return request.script_root or super().get_cookie_path(app)
+
+            def get_cookie_secure(self, app):
+                # HTTPS that ends at the proxy is still HTTPS to the browser.
+                return super().get_cookie_secure(app) or request.is_secure
 
         # Not APPLICATION_ROOT: Flask's test client would send it as
         # SCRIPT_NAME, which the server (cheroot) never does.
@@ -509,11 +514,18 @@ def requires(view, change: Optional[str] = None):
     return wrap
 
 
+# Everything str.splitlines() breaks a line at, and the other control characters.
+_LINE_BREAKS = re.compile(r"[\x00-\x1f\x7f\x85\u2028\u2029]")
+
+
 def audit(message: str, *args) -> None:
     """Log a change with who made it, and from where."""
     user = g.get("user") or {}
     who = user.get("username") or user.get("name") or "?"
-    logging.info("[web] " + message + " (by %s, from %s)", *args, who, g.get("addr", "?"))
+    line = (message + " (by %s, from %s)") % (*args, who, g.get("addr", "?"))
+    # One change, one line: Activity reads the log a line at a time, so a
+    # line break in a name someone typed would read as an entry of its own.
+    logging.info("[web] %s", _LINE_BREAKS.sub(" ", line))
 
 
 def notice(message: str, kind: str = "ok") -> None:

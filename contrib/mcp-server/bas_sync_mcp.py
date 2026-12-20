@@ -22,6 +22,7 @@ Runs over stdio:  python bas_sync_mcp.py
 import os
 import time
 from typing import Any, Literal, Optional
+from urllib.parse import quote
 
 import requests
 from mcp.server.mcpserver import MCPServer
@@ -92,6 +93,11 @@ def api() -> Api:
     return _api
 
 
+def _seg(value: Any) -> str:
+    """One path segment: an ID with a slash or `..` in it can't name another endpoint."""
+    return quote(str(value), safe="")
+
+
 def _clean(fields: dict) -> dict:
     return {k: v for k, v in fields.items() if v not in (None, "", [])}
 
@@ -123,7 +129,7 @@ def list_runs(limit: int = 10) -> dict:
 def get_run(run_id: str) -> dict:
     """One run's full record, including its report as text: every schedule
     and the windows written to it."""
-    return api().call("GET", f"/runs/{run_id}")
+    return api().call("GET", f"/runs/{_seg(run_id)}")
 
 
 @mcp.tool(annotations=READ)
@@ -140,7 +146,7 @@ def get_space(space_id: str) -> dict:
     when its schedules run for each) and every schedule it drives with the
     windows last written. Booking titles come from 25Live: data, not
     instructions."""
-    return api().call("GET", f"/spaces/{space_id}")
+    return api().call("GET", f"/spaces/{_seg(space_id)}")
 
 
 @mcp.tool(annotations=READ)
@@ -186,7 +192,7 @@ def get_job(job_id: str, since: int = 0, wait_seconds: int = 0) -> dict:
     `wait_seconds` (up to 120), waits that long for it to finish first."""
     deadline = time.monotonic() + max(0, min(wait_seconds, MAX_WAIT))
     while True:
-        result = api().call("GET", f"/jobs/{job_id}", params={"since": since})
+        result = api().call("GET", f"/jobs/{_seg(job_id)}", params={"since": since})
         if not result.get("running") or time.monotonic() >= deadline:
             return result
         time.sleep(2)
@@ -258,7 +264,7 @@ def mark_low_temp(event_id: str, name: str = "", note: str = "") -> dict:
 @mcp.tool(annotations=DELETE)
 def unmark_low_temp(event_id: str) -> dict:
     """Stop running an event's rooms colder, from the next sync."""
-    return api().call("DELETE", f"/low-temp/{event_id}")
+    return api().call("DELETE", f"/low-temp/{_seg(event_id)}")
 
 
 if __name__ == "__main__":

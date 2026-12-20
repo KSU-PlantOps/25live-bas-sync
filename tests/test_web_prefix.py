@@ -218,6 +218,21 @@ def test_x_forwarded_prefix_behind_a_proxy(site):
     assert cookie_paths(sign_in(c)) == ["/"]
 
 
+def test_the_session_cookie_is_secure_when_the_proxy_serves_https(site):
+    def cookie(response) -> str:
+        return next(c for c in response.headers.getlist("Set-Cookie")
+                    if c.startswith("bas_sync_session="))
+
+    c = app_for(site, BAS_WEB_BEHIND_PROXY="1").test_client()
+    assert "; Secure" in cookie(sign_in(c, headers={"X-Forwarded-Proto": "https"}))
+    # Plain HTTP at the proxy: a Secure cookie would never come back.
+    c = app_for(site, BAS_WEB_BEHIND_PROXY="1").test_client()
+    assert "; Secure" not in cookie(sign_in(c))
+    # The header means nothing from a client that isn't the proxy.
+    c = app_for(site, BAS_WEB_BASE_PATH="/bas").test_client()
+    assert "; Secure" not in cookie(sign_in(c, "/bas", headers={"X-Forwarded-Proto": "https"}))
+
+
 @pytest.mark.parametrize("bad", ["//evil.example", "/a b", "/../x", "https://evil.example"])
 def test_a_forwarded_prefix_must_be_a_plain_path(site, bad):
     c = app_for(site, BAS_WEB_BEHIND_PROXY="1").test_client()
