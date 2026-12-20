@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/), and the project aims to follow
 semantic versioning from 1.0 onward.
 
+## [1.7.1] — 2026-12-20 — Hardening and current dependencies
+
+No settings change and nothing to do on upgrade.
+
+### Security
+- An entry on the Activity page is always one line: a line break in a typed
+  name becomes a space.
+- Behind a proxy that ends HTTPS (`BAS_WEB_BEHIND_PROXY=1`), the session cookie
+  is marked `Secure`.
+- A webhook alert that fails no longer quotes the webhook's address in the log
+  or the job's output.
+- The MCP server encodes IDs as a single path segment.
+
+### Changed
+- Dependencies are at their current releases. Two are major steps and their
+  allowed ranges widened to match: `bacpypes3` 0.2.2 (from 0.0.110) and
+  `python-dateutil` 4.0.0 (from 3.0.0).
+
 ## [1.7.0] — 2026-11-05 — The web UI under a path
 
 The web UI can share a host with other sites, at a path such as
