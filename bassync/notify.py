@@ -32,6 +32,7 @@ import ssl
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid
 from typing import Callable, Optional
+from urllib.parse import urlsplit
 
 import requests
 
@@ -220,6 +221,20 @@ def webhook_payload(fmt: str, subject: str, body: str, ok: Optional[bool] = None
     return {"text": f"{subject}\n\n{body}"}
 
 
+def _without_url(text: str, url: str) -> str:
+    """
+    An error message with the webhook's address taken out. The address is the
+    credential, requests quotes it (or its path) in what it raises, and the
+    message goes to the log and the job's output, which more people can read.
+    """
+    parts = urlsplit(url)
+    path = parts.path + ("?" + parts.query if parts.query else "")
+    for secret in (url, path, parts.path, parts.query):
+        if len(secret) > 1:
+            text = text.replace(secret, "[webhook URL]")
+    return text
+
+
 def _send_webhook(url: str, subject: str, body: str, fmt: str = "slack",
                   ok: Optional[bool] = None,
                   exit_code: Optional[int] = None) -> AlertResult:
@@ -227,7 +242,7 @@ def _send_webhook(url: str, subject: str, body: str, fmt: str = "slack",
         r = requests.post(url, json=webhook_payload(fmt, subject, body, ok, exit_code),
                           timeout=WEBHOOK_TIMEOUT)
     except requests.RequestException as exc:
-        return AlertResult("webhook", False, str(exc))
+        return AlertResult("webhook", False, _without_url(str(exc), url))
     if r.status_code >= 400:
         return AlertResult("webhook", False,
                            f"HTTP {r.status_code} {r.text[:150]}")

@@ -165,6 +165,22 @@ def test_send_alert_survives_a_dead_webhook():
         notify.requests.post = original
 
 
+def test_a_failed_webhook_does_not_put_its_url_in_the_log(caplog):
+    """The webhook's address is its credential; the log and job output are read more widely."""
+    from bassync import notify
+
+    for url in ("http://127.0.0.1:1/services/T000/B000/SECRETTOKEN?sig=SECRETSIG",
+                "hooks.invalid/services/SECRETTOKEN",            # no scheme
+                "ftp://hooks.invalid/services/SECRETTOKEN"):     # no adapter
+        caplog.clear()
+        with caplog.at_level("WARNING"):
+            results = notify.send_alert({"enabled": True, "webhook_url": url}, "s", "b")
+        assert len(results) == 1 and not results[0].ok
+        logged = caplog.text + results[0].detail
+        assert "Alert channel webhook failed" in caplog.text
+        assert "SECRETTOKEN" not in logged and "SECRETSIG" not in logged, logged
+
+
 def _test_alert_channels(monkeypatch, alerts: dict, channel: str):
     """Run --test-alert for one channel; return (exit code, what was sent)."""
     from bassync import cli, notify
